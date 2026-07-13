@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info:
+  title: Smart Lighting Control API
+  description: REST API for controlling home lights (on/off and brightness) over WiFi.
+  version: 1.0.0
+servers:
+  - url: https://api.yourapp.com/v1
+    description: Cloud
+  - url: http://localhost:8080/v1
+    description: Local mock server
+
+paths:
+  /auth/login:
+    post:
+      summary: Exchange credentials for an API token
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+
+  /devices:
+    get:
+      summary: List all lights
+      tags: [Devices]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of devices
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Device'
+
+  /devices/{id}:
+    get:
+      summary: Get a single light's state
+      tags: [Devices]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Device state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /devices/{id}/state:
+    patch:
+      summary: Update a light's on/off status and/or brightness
+      tags: [Devices]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                on:
+                  type: boolean
+                brightness:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+      responses:
+        '200':
+          description: Updated state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '409':
+          description: Device offline
+        '429':
+          description: Rate limited
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    DeviceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: light_001
+
+  schemas:
+    Device:
+      type: object
+      properties:
+        id:
+          type: string
+          example: light_001
+        name:
+          type: string
+          example: Living Room Lamp
+        room:
+          type: string
+          example: Living Room
+        on:
+          type: boolean
+        brightness:
+          type: integer
+          minimum: 0
+          maximum: 100
+        online:
+          type: boolean
+
+  responses:
+    NotFound:
+      description: Device not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: device_not_found
+                  message:
+                    type: string
